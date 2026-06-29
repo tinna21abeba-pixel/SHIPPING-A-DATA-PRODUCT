@@ -1,0 +1,204 @@
+# models/marts/schema.yml
+# =========================
+# Mart-layer model documentation and data quality tests.
+#
+# Test types used:
+#   - unique          : no duplicate values in a column
+#   - not_null        : column has no NULL values
+#   - accepted_values : column value is within a defined set
+#   - relationships   : FK integrity between fact and dimension tables
+#
+# All tests are run with: dbt test --select marts
+
+version: 2
+
+models:
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # dim_channels
+  # ══════════════════════════════════════════════════════════════════════════
+  - name: dim_channels
+    description: >
+      Channel dimension. One row per unique Telegram channel with
+      a deterministic surrogate key and pre-aggregated metrics.
+
+    columns:
+
+      - name: channel_key
+        description: >
+          Surrogate primary key — MD5 hash of channel_name cast to UUID.
+          Stable and deterministic across dbt runs.
+        tests:
+          - unique
+          - not_null
+
+      - name: channel_name
+        description: Cleaned public username of the channel (without '@').
+        tests:
+          - unique
+          - not_null
+
+      - name: channel_type
+        description: Manually curated category of the channel.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Medical', 'Pharmaceutical', 'Cosmetics', 'Other']
+
+      - name: first_post_date
+        description: Date of the earliest message scraped from this channel.
+        tests:
+          - not_null
+
+      - name: last_post_date
+        description: Date of the most recent message scraped from this channel.
+        tests:
+          - not_null
+
+      - name: total_posts
+        description: Total number of messages from this channel in the warehouse.
+        tests:
+          - not_null
+
+      - name: avg_views
+        description: Average view count across all messages (may be NULL if views unavailable).
+
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # dim_dates
+  # ══════════════════════════════════════════════════════════════════════════
+  - name: dim_dates
+    description: >
+      Date dimension — one row per calendar day covering the full range of
+      message dates observed in the data. Generated via generate_series.
+
+    columns:
+
+      - name: date_key
+        description: Integer surrogate key in YYYYMMDD format (e.g. 20240315).
+        tests:
+          - unique
+          - not_null
+
+      - name: full_date
+        description: Calendar date value (DATE type).
+        tests:
+          - unique
+          - not_null
+
+      - name: day_of_week
+        description: ISO 8601 day-of-week where 1=Monday and 7=Sunday.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7]
+
+      - name: day_name
+        description: Full English name of the day (e.g. 'Monday').
+        tests:
+          - not_null
+
+      - name: week_of_year
+        description: ISO week number (1–53).
+        tests:
+          - not_null
+
+      - name: month
+        description: Calendar month number (1–12).
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+      - name: month_name
+        description: Full English name of the month (e.g. 'January').
+        tests:
+          - not_null
+
+      - name: quarter
+        description: Calendar quarter (1–4).
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4]
+
+      - name: year
+        description: Four-digit calendar year.
+        tests:
+          - not_null
+
+      - name: is_weekend
+        description: TRUE for Saturday and Sunday, FALSE otherwise.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # fct_messages
+  # ══════════════════════════════════════════════════════════════════════════
+  - name: fct_messages
+    description: >
+      Central fact table. Grain: one row per Telegram message.
+      Links to dim_channels and dim_dates via foreign keys.
+      Contains additive measures (views, forwards) and semi-additive
+      boolean flags (has_image, has_media).
+
+    columns:
+
+      - name: message_id
+        description: >
+          Degenerate dimension — the natural Telegram message identifier.
+          Unique within the context of a channel; globally unique in this
+          table because each message is scraped from exactly one channel.
+        tests:
+          - unique
+          - not_null
+
+      - name: channel_key
+        description: Foreign key to dim_channels.channel_key.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_channels')
+              field: channel_key
+
+      - name: date_key
+        description: Foreign key to dim_dates.date_key.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+
+      - name: message_date
+        description: Full UTC timestamp of the message (for sub-day queries).
+        tests:
+          - not_null
+
+      - name: has_media
+        description: TRUE if the message contained any media attachment.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+      - name: has_image
+        description: TRUE if a local image file was successfully downloaded.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+      - name: views
+        description: >
+          View count at scrape time. COALESCE to 0 when the API returned NULL.
+        tests:
+          - not_null
+
+      - name: forwards
+        description: >
+          Forward count at scrape time. COALESCE to 0 when the API returned NULL.
+        tests:
+          - not_null

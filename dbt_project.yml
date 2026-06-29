@@ -1,0 +1,37 @@
+# medical_warehouse/dbt_project.yml
+# ===================================
+# dbt project configuration for the Ethiopian Medical Business Intelligence
+# Platform. Defines model paths, materialisation defaults, and schema naming.
+
+name: "medical_warehouse"
+version: "1.0.0"
+config-version: 2
+
+# Profile name — must match a profile defined in profiles.yml
+profile: "medical_warehouse"
+
+# Directories
+model-paths: ["models"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# ── Model configurations ───────────────────────────────────────────────────
+models:
+  medical_warehouse:
+
+    # Staging models: ephemeral views — cheap to compute, never stored long-term
+    staging:
+      +materialized: view
+      +schema: staging
+
+    # Mart models: tables — persist results for fast analytical queries
+    marts:
+      +materialized: table
+      +schema: marts

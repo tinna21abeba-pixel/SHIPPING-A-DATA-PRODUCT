@@ -1,0 +1,31 @@
+# requirements.txt
+# =================
+# Pinned dependencies for the Ethiopian Medical Business Intelligence Platform.
+# Install with: pip install -r requirements.txt
+
+# ── Telegram scraping ──────────────────────────────────────────────────────
+telethon==1.36.0
+
+# ── Database ───────────────────────────────────────────────────────────────
+psycopg2-binary==2.9.9
+SQLAlchemy==2.0.30
+
+# ── dbt ────────────────────────────────────────────────────────────────────
+dbt-core==1.8.0
+dbt-postgres==1.8.0
+
+# ── FastAPI (Task 4) ───────────────────────────────────────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.30.0
+pydantic==2.7.1
+
+# ── Object detection (Task 3) ─────────────────────────────────────────────
+ultralytics==8.2.18
+
+# ── Orchestration (Task 5) ────────────────────────────────────────────────
+dagster==1.7.6
+dagster-webserver==1.7.6
+
+# ── Utilities ─────────────────────────────────────────────────────────────
+python-dotenv==1.0.1
+pandas==2.2.2

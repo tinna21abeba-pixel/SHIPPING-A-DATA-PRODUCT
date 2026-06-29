@@ -1,0 +1,85 @@
+# models/staging/schema.yml
+# ==========================
+# Source and model documentation for the staging layer.
+
+version: 2
+
+# ── Source declaration ─────────────────────────────────────────────────────
+sources:
+  - name: raw
+    description: >
+      Raw schema populated directly by the Python data loader
+      (scripts/load_to_postgres.py) from JSON files in the data lake.
+    schema: raw
+    tables:
+      - name: telegram_messages
+        description: >
+          One row per Telegram message scraped from public Ethiopian medical
+          business channels. Data arrives as-is from the Telegram API with
+          minimal transformation.
+        columns:
+          - name: message_id
+            description: Unique message identifier assigned by Telegram.
+          - name: channel_name
+            description: Public username of the source channel (without '@').
+          - name: message_date
+            description: UTC timestamp when the message was posted.
+          - name: message_text
+            description: Full text content of the message.
+          - name: has_media
+            description: TRUE if the message contained any media attachment.
+          - name: image_path
+            description: >
+              Relative path to the downloaded image file, or NULL if none.
+          - name: views
+            description: Total view count at time of scraping (nullable).
+          - name: forwards
+            description: Total forward count at time of scraping (nullable).
+
+# ── Staging model documentation ────────────────────────────────────────────
+models:
+  - name: stg_telegram_messages
+    description: >
+      Cleaned and standardised view of raw Telegram messages.
+      This is the single entry point for all downstream mart models.
+      Enforces correct data types, derives computed fields, and filters
+      structurally invalid records.
+    columns:
+      - name: message_id
+        description: Unique message identifier (BIGINT).
+        tests:
+          - not_null
+      - name: channel_name
+        description: Cleaned channel username.
+        tests:
+          - not_null
+      - name: message_date
+        description: UTC-normalised message timestamp.
+        tests:
+          - not_null
+      - name: message_date_key
+        description: Calendar date component, used as FK to dim_dates.
+        tests:
+          - not_null
+      - name: message_text
+        description: Trimmed message text; NULL when originally empty.
+      - name: message_length
+        description: Character length of message_text; NULL when text is NULL.
+      - name: has_media
+        description: Boolean flag for any media attachment.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: has_image
+        description: TRUE only when a local image file was successfully downloaded.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: image_path
+        description: Relative path to downloaded image; NULL if not applicable.
+      - name: views
+        description: Non-negative view count or NULL.
+      - name: forwards
+        description: Non-negative forward count or NULL.

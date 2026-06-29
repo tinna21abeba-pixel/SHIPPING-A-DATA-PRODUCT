@@ -1,0 +1,40 @@
+# medical_warehouse/profiles.yml
+# ================================
+# Connection profiles for the medical_warehouse dbt project.
+# Uses environment variables so credentials are NEVER hardcoded.
+#
+# Usage:
+#   export POSTGRES_HOST=localhost
+#   export POSTGRES_PORT=5432
+#   export POSTGRES_DB=medical_warehouse
+#   export POSTGRES_USER=postgres
+#   export POSTGRES_PASSWORD=your_password
+#   dbt run --target dev
+
+medical_warehouse:
+  target: dev
+
+  outputs:
+
+    # ── Local development target ───────────────────────────────────────────
+    dev:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5432') | int }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'medical_warehouse') }}"
+      user: "{{ env_var('POSTGRES_USER', 'postgres') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD', '') }}"
+      schema: marts                  # default schema (overridden per model layer)
+      threads: 4
+      keepalives_idle: 0
+
+    # ── Docker Compose target (CI / containerised runs) ───────────────────
+    docker:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'db') }}"    # 'db' is the Docker service name
+      port: 5432
+      dbname: "{{ env_var('POSTGRES_DB', 'medical_warehouse') }}"
+      user: "{{ env_var('POSTGRES_USER', 'postgres') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD', '') }}"
+      schema: marts
+      threads: 4
