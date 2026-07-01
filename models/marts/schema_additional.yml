@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: fct_image_detections
+    description: "Image-level fact table for YOLO detection results joined to Telegram messages."
+    columns:
+      - name: message_id
+        description: "Telegram message identifier."
+        tests:
+          - not_null
+      - name: channel_key
+        description: "FK to dim_channels.channel_key."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_channels')
+              field: channel_key
+      - name: date_key
+        description: "FK to dim_dates.date_key."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+      - name: image_path
+        description: "Relative path to the source image file."
+      - name: detected_class
+        description: "Detected YOLO object class."
+      - name: confidence_score
+        description: "Confidence score for the detected object."
+      - name: image_category
+        description: "Derived category based on detected person/product signals."

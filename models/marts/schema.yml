@@ -1,0 +1,135 @@
+version: 2
+
+models:
+  - name: dim_channels
+    description: "Channel dimension. One row per unique Telegram channel with stable surrogate key and aggregated metrics."
+    columns:
+      - name: channel_key
+        description: "Surrogate primary key — MD5(channel_name)::UUID."
+        tests:
+          - unique
+          - not_null
+      - name: channel_name
+        description: "Clean channel username without '@'."
+        tests:
+          - unique
+          - not_null
+      - name: channel_type
+        description: "Channel category: Medical, Pharmaceutical, Cosmetics, or Other."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Medical', 'Pharmaceutical', 'Cosmetics', 'Other']
+      - name: first_post_date
+        description: "Date of the earliest message from this channel."
+        tests:
+          - not_null
+      - name: last_post_date
+        description: "Date of the latest message from this channel."
+        tests:
+          - not_null
+      - name: total_posts
+        description: "Total number of messages from this channel."
+        tests:
+          - not_null
+
+  - name: dim_dates
+    description: "Date dimension with one row per calendar day covering the observed message range."
+    columns:
+      - name: date_key
+        description: "Integer surrogate key in YYYYMMDD format."
+        tests:
+          - unique
+          - not_null
+      - name: full_date
+        description: "Calendar date value."
+        tests:
+          - unique
+          - not_null
+      - name: day_of_week
+        description: "ISO day-of-week where 1=Monday and 7=Sunday."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7]
+      - name: day_name
+        description: "Full English name of the day."
+        tests:
+          - not_null
+      - name: week_of_year
+        description: "ISO week number."
+        tests:
+          - not_null
+      - name: month
+        description: "Calendar month number."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      - name: month_name
+        description: "Full month name."
+        tests:
+          - not_null
+      - name: quarter
+        description: "Quarter number."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4]
+      - name: year
+        description: "Calendar year."
+        tests:
+          - not_null
+      - name: is_weekend
+        description: "TRUE for Saturdays and Sundays."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+  - name: fct_messages
+    description: "Central fact table of Telegram messages linked to channel and date dimensions."
+    columns:
+      - name: message_id
+        description: "Degenerate natural key for the Telegram message."
+        tests:
+          - unique
+          - not_null
+      - name: channel_key
+        description: "FK to dim_channels.channel_key."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_channels')
+              field: channel_key
+      - name: date_key
+        description: "FK to dim_dates.date_key."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+      - name: message_date
+        description: "Full UTC timestamp of the message."
+        tests:
+          - not_null
+      - name: has_media
+        description: "TRUE when the message contained any media."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: has_image
+        description: "TRUE when a local image file was successfully downloaded."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: views
+        description: "View count at scrape time, COALESCEd to 0 if missing."
+        tests:
+          - not_null
+      - name: forwards
+        description: "Forward count at scrape time, COALESCEd to 0 if missing."
+        tests:
+          - not_null

@@ -1,0 +1,84 @@
+version: 2
+
+sources:
+  - name: raw
+    description: "Raw schema populated by scripts/load_to_postgres.py and scripts/load_yolo_detections.py."
+    schema: raw
+    tables:
+      - name: telegram_messages
+        description: "Raw Telegram message records loaded from JSON partitions."
+        columns:
+          - name: message_id
+            description: "Telegram-assigned message identifier."
+          - name: channel_name
+            description: "Clean channel name without leading '@'."
+          - name: message_date
+            description: "UTC timestamp when the message was posted."
+          - name: message_text
+            description: "Full text content of the Telegram message."
+          - name: has_media
+            description: "TRUE when the message contained any media attachment."
+          - name: image_path
+            description: "Relative path to the downloaded message image, if present."
+          - name: views
+            description: "View count at scrape time, if available."
+          - name: forwards
+            description: "Forward count at scrape time, if available."
+      - name: yolo_detections
+        description: "YOLO image detection results loaded from processed CSV output."
+        columns:
+          - name: image_path
+            description: "Relative path to the source image file."
+          - name: channel_name
+            description: "Channel name associated with the image."
+          - name: message_id
+            description: "Telegram message identifier linked to the image."
+          - name: detected_class
+            description: "Detected object class label from YOLOv8."
+          - name: confidence_score
+            description: "YOLO confidence score for the detected object."
+          - name: image_category
+            description: "Derived image category: promotional, product_display, lifestyle, or other."
+
+models:
+  - name: stg_telegram_messages
+    description: "Cleaned and standardised staging view of raw Telegram message data."
+    columns:
+      - name: message_id
+        description: "Unique message identifier (BIGINT)."
+        tests:
+          - not_null
+      - name: channel_name
+        description: "Cleaned channel username."
+        tests:
+          - not_null
+      - name: message_date
+        description: "UTC-normalised message timestamp."
+        tests:
+          - not_null
+      - name: message_date_key
+        description: "Calendar date component, used as FK to dim_dates."
+        tests:
+          - not_null
+      - name: message_text
+        description: "Trimmed message text; NULL when originally empty."
+      - name: message_length
+        description: "Character length of message_text; NULL when text is NULL."
+      - name: has_media
+        description: "Boolean flag for any media attachment."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: has_image
+        description: "TRUE only when a local image file was successfully downloaded."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: image_path
+        description: "Relative path to downloaded image; NULL if not applicable."
+      - name: views
+        description: "Non-negative view count or NULL."
+      - name: forwards
+        description: "Non-negative forward count or NULL."
